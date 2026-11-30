@@ -1,0 +1,54 @@
+# Spec: Habla con la Máquina
+
+## 1. Qué se construye
+Prototipo de interfaz de chat en React/Next.js (TypeScript) que se comunica con un modelo de lenguaje a través de la API de Groq, haciendo visibles y medibles los datos de la conversación (consumo de tokens y métricas).
+
+## 2. Configuración
+- Modelo: `qwen/qwen3.8-27b` (configurado en un único lugar del código).
+- Endpoint: `https://api.groq.com/openai/v1/chat/completions`
+- Llamada con `fetch`, sin SDK ni librerías de envoltorio.
+- Cabeceras en cada petición: `Authorization: Bearer <API Key>` y `Content-Type: application/json`.
+- API Key en `.env` (`NEXT_PUBLIC_GROQ_API_KEY`), nunca en el código ni en GitHub.
+
+## 3. Los datos de la aplicación
+| Dato | De dónde viene |
+|---|---|
+| Lista de mensajes | Los produce el usuario y la IA |
+| Texto que el usuario está escribiendo | El usuario |
+| Si se está esperando respuesta | Estado de la petición |
+| Error (si lo hay) | Respuesta de la API o fallo de red |
+| Tokens de prompt acumulados | Objeto `usage` de cada respuesta |
+| Tokens de completado acumulados | Objeto `usage` de cada respuesta |
+| Total de tokens acumulados | Objeto `usage` de cada respuesta |
+| Métricas de la última respuesta | Respuesta de la API |
+
+## 4. Dónde se ejecuta cada cosa
+- La llamada a la API sale desde el navegador.
+- Dónde vive el estado: se decide en la Fase 2.
+
+## 5. Qué ve el usuario en cada estado
+- **Cargando:** indicador "pensando…" y botón de enviar deshabilitado.
+- **Con datos:** historial con mensajes del usuario y de la IA visualmente diferenciados, y panel con tokens acumulados y métrica adicional.
+- **Error:** mensaje claro y legible, sin detalles técnicos, con posibilidad de reintentar.
+
+## 6. Qué sobrevive a una recarga
+- La conversación (se guarda en `localStorage`).
+- Los tokens acumulados (decidido: se guardan junto con la conversación).
+- Métricas de la última respuesta (decidido: se guardan junto con la conversación).
+- "Borrar conversación" vacía los mensajes, pone a cero los tokens y limpia `localStorage`.
+
+## 7. Decisiones pendientes (se resuelven en la Fase 3)
+- Métrica adicional elegida (nombre del modelo, tiempo de respuesta o tokens por segundo).
+- Qué mostrar al usuario si el modelo devuelve "pensamiento" mezclado con el texto final.
+- Comportamiento ante un mensaje vacío.
+
+## 8. Criterios de aceptación
+- [ ] La API de Groq se llama con `fetch` incluyendo `Authorization: Bearer` y `Content-Type: application/json` en cada petición.
+- [ ] El historial completo de la conversación se envía en cada llamada.
+- [ ] La promesa se gestiona con `async/await` y se muestra un estado de carga mientras se espera.
+- [ ] Los errores de la API se capturan y se muestran como mensajes comprensibles, sin fallos silenciosos ni errores técnicos en pantalla.
+- [ ] `useState` gestiona los mensajes, el estado de carga y las métricas.
+- [ ] `useEffect` carga y sincroniza el historial desde `localStorage`.
+- [ ] Los tokens del objeto `usage` se acumulan y muestran correctamente en toda la sesión.
+- [ ] La conversación persiste tras una recarga y puede borrarse manualmente.
+- [ ] Al menos una métrica adicional además del conteo de tokens es visible en la interfaz.
