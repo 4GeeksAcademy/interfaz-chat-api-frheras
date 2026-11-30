@@ -20,7 +20,7 @@ Prototipo de interfaz de chat en React/Next.js (TypeScript) que se comunica con 
 | Tokens de prompt acumulados | Objeto `usage` de cada respuesta |
 | Tokens de completado acumulados | Objeto `usage` de cada respuesta |
 | Total de tokens acumulados | Objeto `usage` de cada respuesta |
-| Métricas de la última respuesta | Respuesta de la API |
+| Métrica de la última respuesta (tiempo de respuesta) | `usage.total_time` de la respuesta |
 
 ## 4. Dónde se ejecuta cada cosa
 - La llamada a la API sale desde el navegador.
@@ -37,10 +37,10 @@ Prototipo de interfaz de chat en React/Next.js (TypeScript) que se comunica con 
 - Métricas de la última respuesta (decidido: se guardan junto con la conversación).
 - "Borrar conversación" vacía los mensajes, pone a cero los tokens y limpia `localStorage`.
 
-## 7. Decisiones pendientes (se resuelven en la Fase 3)
-- Métrica adicional elegida (nombre del modelo, tiempo de respuesta o tokens por segundo).
-- Qué mostrar al usuario si el modelo devuelve "pensamiento" mezclado con el texto final.
-- Comportamiento ante un mensaje vacío.
+## 7. Decisiones tomadas en la Fase 3
+- Métrica adicional elegida: tiempo de respuesta (`usage.total_time`), de la última respuesta. Unidad: la API no la indica; se asume segundos (por confirmar con la documentación de Groq).
+- Texto de la IA: se muestra `choices[0].message.content` sin modificar. En dos pruebas no apareció razonamiento separado ni campos extra en `message`.
+- Comportamiento ante un mensaje vacío: PENDIENTE (se decide en la fase de errores).
 
 ## 8. Criterios de aceptación
 - [ ] La API de Groq se llama con `fetch` incluyendo `Authorization: Bearer` y `Content-Type: application/json` en cada petición.
