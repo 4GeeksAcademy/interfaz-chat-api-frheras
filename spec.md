@@ -24,7 +24,7 @@ Prototipo de interfaz de chat en React/Next.js (TypeScript) que se comunica con 
 
 ## 4. Dónde se ejecuta cada cosa
 - La llamada a la API sale desde el navegador.
-- Dónde vive el estado: se decide en la Fase 2.
+- Dónde vive el estado: en el componente principal, que lo pasa a sus hijos. No se usa Context API porque todos los datos se usan en una sola pantalla.
 
 ## 5. Qué ve el usuario en cada estado
 - **Cargando:** indicador "pensando…" y botón de enviar deshabilitado.
