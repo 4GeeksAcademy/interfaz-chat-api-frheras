@@ -40,7 +40,8 @@ Prototipo de interfaz de chat en React/Next.js (TypeScript) que se comunica con 
 ## 7. Decisiones tomadas en la Fase 3
 - Métrica adicional elegida: tiempo de respuesta (`usage.total_time`), de la última respuesta. Unidad: la API no la indica; se asume segundos (por confirmar con la documentación de Groq).
 - Texto de la IA: se muestra `choices[0].message.content` sin modificar. En dos pruebas no apareció razonamiento separado ni campos extra en `message`.
-- Comportamiento ante un mensaje vacío: PENDIENTE (se decide en la fase de errores).
+- Mensaje vacío: no se envía nada (decidido en la Fase 5).
+- Formato de las respuestas: texto plano en la Fase 5. Renderizar Markdown queda como mejora opcional al final.
 
 ## 8. Criterios de aceptación
 - [ ] La API de Groq se llama con `fetch` incluyendo `Authorization: Bearer` y `Content-Type: application/json` en cada petición.

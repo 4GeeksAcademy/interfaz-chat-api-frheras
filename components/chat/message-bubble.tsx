@@ -19,6 +19,7 @@ export function MessageBubble({ message }: { message: ChatMessage }) {
         </span>
         <p
           className={cn(
+            'whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm leading-relaxed text-pretty',
             'rounded-2xl px-4 py-2.5 text-sm leading-relaxed text-pretty',
             isUser
               ? 'rounded-tr-sm bg-primary text-primary-foreground'
