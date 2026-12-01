@@ -4,7 +4,7 @@
 Prototipo de interfaz de chat en React/Next.js (TypeScript) que se comunica con un modelo de lenguaje a través de la API de Groq, haciendo visibles y medibles los datos de la conversación (consumo de tokens y métricas).
 
 ## 2. Configuración
-- Modelo: `qwen/qwen3.8-27b` (configurado en un único lugar del código).
+- Modelo: `qwen/qwen3.8-27b` (configurado en un único lugar: `lib/config.ts`, junto con la URL del endpoint).
 - Endpoint: `https://api.groq.com/openai/v1/chat/completions`
 - Llamada con `fetch`, sin SDK ni librerías de envoltorio.
 - Cabeceras en cada petición: `Authorization: Bearer <API Key>` y `Content-Type: application/json`.
@@ -24,17 +24,18 @@ Prototipo de interfaz de chat en React/Next.js (TypeScript) que se comunica con 
 
 ## 4. Dónde se ejecuta cada cosa
 - La llamada a la API sale desde el navegador.
-- Dónde vive el estado: en el componente principal, que lo pasa a sus hijos. No se usa Context API porque todos los datos se usan en una sola pantalla.
+- Dónde vive el estado: en un único Client Component principal (`components/chat/chat-app.tsx`), que lo pasa a sus hijos. No se usa Context API porque todos los datos se usan en una sola pantalla. El selector de estados por URL de v0 era solo una demo y se eliminó en la Fase 5.
 
 ## 5. Qué ve el usuario en cada estado
 - **Cargando:** indicador "pensando…" y botón de enviar deshabilitado.
 - **Con datos:** historial con mensajes del usuario y de la IA visualmente diferenciados, y panel con tokens acumulados y métrica adicional.
-- **Error:** mensaje claro y legible, sin detalles técnicos, con posibilidad de reintentar.
+- **Error:** mensaje claro y legible, sin detalles técnicos, con botón "Reintentar". Mensajes distintos según el caso: clave rechazada (401), demasiadas peticiones (429), fallo del servidor (5xx), sin conexión y error inesperado.
 
 ## 6. Qué sobrevive a una recarga
 - La conversación (se guarda en `localStorage`).
 - Los tokens acumulados (decidido: se guardan junto con la conversación).
 - Métricas de la última respuesta (decidido: se guardan junto con la conversación).
+- El mensaje de error no se guarda: no sobrevive a una recarga.
 - "Borrar conversación" vacía los mensajes, pone a cero los tokens y limpia `localStorage`.
 
 ## 7. Decisiones tomadas en la Fase 3
@@ -42,8 +43,14 @@ Prototipo de interfaz de chat en React/Next.js (TypeScript) que se comunica con 
 - Texto de la IA: se muestra `choices[0].message.content` sin modificar. En dos pruebas no apareció razonamiento separado ni campos extra en `message`.
 - Mensaje vacío: no se envía nada (decidido en la Fase 5).
 - Formato de las respuestas: texto plano en la Fase 5. Renderizar Markdown queda como mejora opcional al final.
+- Envío de mensajes: con el botón "Enviar" o con Enter (Shift+Enter inserta un salto de línea). La hora de cada mensaje (HH:MM) se genera al crearlo.
 
-## 8. Criterios de aceptación
+## 8. Decisiones tomadas en la Fase 6
+- "Reintentar" reenvía el historial actual a la API, sin duplicar el mensaje del usuario.
+- Mientras se espera respuesta, se ignora cualquier envío nuevo (botón y Enter).
+- El aviso de error desaparece al enviar otro mensaje o al pulsar "Reintentar".
+
+## 9. Criterios de aceptación
 - [ ] La API de Groq se llama con `fetch` incluyendo `Authorization: Bearer` y `Content-Type: application/json` en cada petición.
 - [ ] El historial completo de la conversación se envía en cada llamada.
 - [ ] La promesa se gestiona con `async/await` y se muestra un estado de carga mientras se espera.

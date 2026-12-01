@@ -2,7 +2,13 @@ import { RotateCcw, TriangleAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ArgosAvatar } from './argos-avatar'
 
-export function ErrorMessage() {
+export function ErrorMessage({
+  message,
+  onRetry,
+}: {
+  message: string
+  onRetry: () => void
+}) {
   return (
     <li className="flex gap-3">
       <ArgosAvatar />
@@ -22,12 +28,17 @@ export function ErrorMessage() {
                 No pude generar una respuesta
               </p>
               <p className="leading-relaxed text-muted-foreground text-pretty">
-                La conexión se interrumpió antes de terminar. Tu mensaje no se
-                perdió: puedes intentarlo de nuevo.
+                {message}
               </p>
             </div>
           </div>
-          <Button type="button" variant="outline" size="sm" className="self-start">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="self-start"
+            onClick={onRetry}
+          >
             <RotateCcw aria-hidden="true" />
             Reintentar
           </Button>

@@ -1,12 +1,29 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { GROQ_API_URL, GROQ_MODEL } from "@/lib/config";
 import { ChatHeader } from "./chat-header";
 import { Composer } from "./composer";
 import type { ChatMessage } from "./data";
 import { MessageList } from "./message-list";
 import { UsagePanel } from "./usage-panel";
+
+const ERROR_INVALID_KEY =
+  "La clave de acceso al servicio no es válida. Revisa la configuración e inténtalo de nuevo.";
+const ERROR_TOO_MANY_REQUESTS =
+  "Se han enviado demasiadas peticiones seguidas. Espera unos segundos e inténtalo de nuevo.";
+const ERROR_SERVER =
+  "El servicio no está disponible en este momento. Inténtalo de nuevo en unos minutos.";
+const ERROR_NETWORK =
+  "No se pudo conectar con el servicio. Comprueba tu conexión a internet e inténtalo de nuevo.";
+const ERROR_OTHER = "Ha ocurrido un error inesperado. Inténtalo de nuevo.";
+
+function messageForStatus(status: number): string {
+  if (status === 401) return ERROR_INVALID_KEY;
+  if (status === 429) return ERROR_TOO_MANY_REQUESTS;
+  if (status >= 500) return ERROR_SERVER;
+  return ERROR_OTHER;
+}
 
 function currentTime() {
   return new Date().toLocaleTimeString("es-ES", {
@@ -18,10 +35,62 @@ function currentTime() {
 export function ChatApp() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const sendingRef = useRef(false);
 
-  async function handleSend() {
+  async function requestReply(history: ChatMessage[]) {
+    if (sendingRef.current) return;
+    sendingRef.current = true;
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      let response: Response;
+      try {
+        response = await fetch(GROQ_API_URL, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${process.env.NEXT_PUBLIC_GROQ_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: GROQ_MODEL,
+            messages: history.map(({ role, content }) => ({ role, content })),
+          }),
+        });
+      } catch {
+        // fetch lanza una excepción cuando no hay conexión
+        setError(ERROR_NETWORK);
+        return;
+      }
+
+      if (!response.ok) {
+        setError(messageForStatus(response.status));
+        return;
+      }
+
+      const data = await response.json();
+      const assistantMessage: ChatMessage = {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        content: data.choices[0].message.content,
+        time: currentTime(),
+      };
+      setMessages((prev) => [...prev, assistantMessage]);
+    } catch {
+      // Respuesta con formato inesperado
+      setError(ERROR_OTHER);
+    } finally {
+      sendingRef.current = false;
+      setIsLoading(false);
+    }
+  }
+
+  function handleSend() {
     const text = input.trim();
     if (!text) return;
+    if (sendingRef.current) return; // ignora envíos mientras se espera
 
     const userMessage: ChatMessage = {
       id: crypto.randomUUID(),
@@ -34,34 +103,12 @@ export function ChatApp() {
     const history = [...messages, userMessage];
     setMessages(history);
     setInput("");
+    requestReply(history);
+  }
 
-    const response = await fetch(GROQ_API_URL, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${process.env.NEXT_PUBLIC_GROQ_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: GROQ_MODEL,
-        messages: history.map(({ role, content }) => ({ role, content })),
-      }),
-    });
-
-    // Provisional: los errores se tratan bien en la Fase 6
-    if (!response.ok) {
-      console.error("Error de la API:", response.status);
-      return;
-    }
-
-    const data = await response.json();
-    const assistantMessage: ChatMessage = {
-      id: crypto.randomUUID(),
-      role: "assistant",
-      content: data.choices[0].message.content,
-      time: currentTime(),
-    };
-
-    setMessages((prev) => [...prev, assistantMessage]);
+  function handleRetry() {
+    // Reenvía el historial actual, sin duplicar el mensaje del usuario
+    requestReply(messages);
   }
 
   return (
@@ -70,8 +117,18 @@ export function ChatApp() {
         <UsagePanel />
         <main className="flex min-h-0 flex-1 flex-col lg:order-1">
           <ChatHeader />
-          <MessageList messages={messages} />
-          <Composer value={input} onChange={setInput} onSend={handleSend} />
+          <MessageList
+            messages={messages}
+            isLoading={isLoading}
+            error={error}
+            onRetry={handleRetry}
+          />
+          <Composer
+            value={input}
+            onChange={setInput}
+            onSend={handleSend}
+            disabled={isLoading}
+          />
         </main>
       </div>
     </div>

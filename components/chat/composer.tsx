@@ -5,9 +5,10 @@ type ComposerProps = {
   value: string
   onChange: (value: string) => void
   onSend: () => void
+  disabled: boolean
 }
 
-export function Composer({ value, onChange, onSend }: ComposerProps) {
+export function Composer({ value, onChange, onSend, disabled }: ComposerProps) {
   return (
     <div className="border-t border-border bg-background px-4 py-3 sm:px-6">
       <div className="mx-auto flex w-full max-w-3xl items-end gap-2">
