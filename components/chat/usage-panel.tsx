@@ -1,5 +1,4 @@
 import { ArrowDown, ArrowUp, Sigma, Timer, type LucideIcon } from 'lucide-react'
-import { usage } from './data'
 
 const numberFormat = new Intl.NumberFormat('es-ES', { useGrouping: 'always' })
 
@@ -10,34 +9,54 @@ type Metric = {
   icon: LucideIcon
 }
 
-const metrics: Metric[] = [
-  {
-    label: 'Tokens de prompt',
-    value: numberFormat.format(usage.promptTokens),
-    hint: 'Acumulados',
-    icon: ArrowUp,
-  },
-  {
-    label: 'Tokens de completado',
-    value: numberFormat.format(usage.completionTokens),
-    hint: 'Acumulados',
-    icon: ArrowDown,
-  },
-  {
-    label: 'Total de tokens',
-    value: numberFormat.format(usage.totalTokens),
-    hint: 'Prompt + completado',
-    icon: Sigma,
-  },
-  {
-    label: 'Tiempo de respuesta',
-    value: `${usage.lastResponseSeconds.toLocaleString('es-ES', { minimumFractionDigits: 1 })} s`,
-    hint: 'Última respuesta',
-    icon: Timer,
-  },
-]
+type UsagePanelProps = {
+  promptTokens: number
+  completionTokens: number
+  totalTokens: number
+  responseTime: number | null
+  usageIncomplete: boolean
+}
 
-export function UsagePanel() {
+export function UsagePanel({
+  promptTokens,
+  completionTokens,
+  totalTokens,
+  responseTime,
+  usageIncomplete,
+}: UsagePanelProps) {
+  const metrics: Metric[] = [
+    {
+      label: 'Tokens de prompt',
+      value: numberFormat.format(promptTokens),
+      hint: 'Acumulados',
+      icon: ArrowUp,
+    },
+    {
+      label: 'Tokens de completado',
+      value: numberFormat.format(completionTokens),
+      hint: 'Acumulados',
+      icon: ArrowDown,
+    },
+    {
+      label: 'Total de tokens',
+      value: numberFormat.format(totalTokens),
+      hint: 'Prompt + completado',
+      icon: Sigma,
+    },
+    {
+      label: 'Tiempo de respuesta',
+      value:
+        responseTime === null
+          ? '—'
+          : `${responseTime.toLocaleString('es-ES', {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })} s`,
+      hint: 'Última respuesta',
+      icon: Timer,
+    },
+  ]
+
   return (
     <aside
       aria-labelledby="uso-titulo"
@@ -66,6 +85,15 @@ export function UsagePanel() {
           </div>
         ))}
       </dl>
+      {usageIncomplete && (
+        <p
+          role="status"
+          className="mt-3 rounded-xl border border-border bg-card p-2.5 text-xs leading-relaxed text-muted-foreground lg:p-4"
+        >
+          Alguna respuesta no incluyó datos de consumo, así que los totales
+          pueden ser inferiores al consumo real.
+        </p>
+      )}
     </aside>
   )
 }

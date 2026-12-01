@@ -39,11 +39,13 @@ Prototipo de interfaz de chat en React/Next.js (TypeScript) que se comunica con 
 - "Borrar conversación" vacía los mensajes, pone a cero los tokens y limpia `localStorage`.
 
 ## 7. Decisiones tomadas en la Fase 3
-- Métrica adicional elegida: tiempo de respuesta (`usage.total_time`), de la última respuesta. Unidad: la API no la indica; se asume segundos (por confirmar con la documentación de Groq).
+- Métrica adicional elegida: tiempo de respuesta (`usage.total_time`), de la última respuesta. Unidad: segundos (confirmado en la documentación de librerías de terceros para Groq; no hay frase explícita en la documentación oficial). Mide el procesamiento en Groq, no la latencia de red del navegador.
 - Texto de la IA: se muestra `choices[0].message.content` sin modificar. En dos pruebas no apareció razonamiento separado ni campos extra en `message`.
 - Mensaje vacío: no se envía nada (decidido en la Fase 5).
 - Formato de las respuestas: texto plano en la Fase 5. Renderizar Markdown queda como mejora opcional al final.
 - Envío de mensajes: con el botón "Enviar" o con Enter (Shift+Enter inserta un salto de línea). La hora de cada mensaje (HH:MM) se genera al crearlo.
+- Si una respuesta no trae `usage` (o le faltan campos), el mensaje se muestra igualmente, no se suma nada de los campos ausentes y el panel muestra un aviso de que los totales pueden ser inferiores al consumo real. Si falta `total_time`, el tiempo de respuesta se muestra como `—`.
+- Tiempo de respuesta con dos decimales; antes de la primera respuesta se muestra un guion (`—`) y los tokens a 0.
 
 ## 8. Decisiones tomadas en la Fase 6
 - "Reintentar" reenvía el historial actual a la API, sin duplicar el mensaje del usuario.
@@ -60,3 +62,8 @@ Prototipo de interfaz de chat en React/Next.js (TypeScript) que se comunica con 
 - [ ] Los tokens del objeto `usage` se acumulan y muestran correctamente en toda la sesión.
 - [ ] La conversación persiste tras una recarga y puede borrarse manualmente.
 - [ ] Al menos una métrica adicional además del conteo de tokens es visible en la interfaz.
+
+## 10. Decisiones tomadas en la Fase 7
+- Los tokens se suman en cada respuesta correcta; una petición fallida no suma nada.
+- El tiempo de respuesta muestra el valor de la última respuesta, no un acumulado.
+- El aviso de datos de consumo incompletos se activa con cualquier respuesta a la que le falte alguno de los cuatro campos (`prompt_tokens`, `completion_tokens`, `total_tokens`, `total_time`).

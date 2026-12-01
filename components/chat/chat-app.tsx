@@ -37,6 +37,11 @@ export function ChatApp() {
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [promptTokens, setPromptTokens] = useState(0);
+  const [completionTokens, setCompletionTokens] = useState(0);
+  const [totalTokens, setTotalTokens] = useState(0);
+  const [responseTime, setResponseTime] = useState<number | null>(null);
+  const [usageIncomplete, setUsageIncomplete] = useState(false);
   const sendingRef = useRef(false);
 
   async function requestReply(history: ChatMessage[]) {
@@ -78,6 +83,34 @@ export function ChatApp() {
         time: currentTime(),
       };
       setMessages((prev) => [...prev, assistantMessage]);
+
+      // Acumular tokens (sumar, no reemplazar) solo si el campo es numérico
+      const usage = data.usage;
+      let incomplete = false;
+
+      if (typeof usage?.prompt_tokens === "number") {
+        setPromptTokens((prev) => prev + usage.prompt_tokens);
+      } else {
+        incomplete = true;
+      }
+      if (typeof usage?.completion_tokens === "number") {
+        setCompletionTokens((prev) => prev + usage.completion_tokens);
+      } else {
+        incomplete = true;
+      }
+      if (typeof usage?.total_tokens === "number") {
+        setTotalTokens((prev) => prev + usage.total_tokens);
+      } else {
+        incomplete = true;
+      }
+      if (typeof usage?.total_time === "number") {
+        setResponseTime(usage.total_time);
+      } else {
+        setResponseTime(null);
+        incomplete = true;
+      }
+
+      if (incomplete) setUsageIncomplete(true);
     } catch {
       // Respuesta con formato inesperado
       setError(ERROR_OTHER);
@@ -114,7 +147,13 @@ export function ChatApp() {
   return (
     <div className="flex h-dvh flex-col bg-background">
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <UsagePanel />
+        <UsagePanel
+          promptTokens={promptTokens}
+          completionTokens={completionTokens}
+          totalTokens={totalTokens}
+          responseTime={responseTime}
+          usageIncomplete={usageIncomplete}
+        />
         <main className="flex min-h-0 flex-1 flex-col lg:order-1">
           <ChatHeader />
           <MessageList
