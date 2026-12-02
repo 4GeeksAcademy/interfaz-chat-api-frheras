@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { GROQ_API_URL, GROQ_MODEL } from "@/lib/config";
+import { useEffect, useRef, useState } from "react";
+import { GROQ_API_URL, GROQ_MODEL, STORAGE_KEY } from "@/lib/config";
 import { ChatHeader } from "./chat-header";
 import { Composer } from "./composer";
 import type { ChatMessage } from "./data";
@@ -32,6 +32,53 @@ function currentTime() {
   });
 }
 
+type StoredSession = {
+  messages: ChatMessage[];
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  responseTime: number | null;
+  usageIncomplete: boolean;
+};
+
+function isNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function isValidMessage(m: unknown): m is ChatMessage {
+  if (!m || typeof m !== "object") return false;
+  const msg = m as Record<string, unknown>;
+  return (
+    typeof msg.id === "string" &&
+    (msg.role === "user" || msg.role === "assistant") &&
+    typeof msg.content === "string" &&
+    typeof msg.time === "string"
+  );
+}
+
+// Devuelve la sesión si el formato es el esperado; si no, null (se arranca vacío)
+function parseSession(raw: string): StoredSession | null {
+  try {
+    const data = JSON.parse(raw);
+    if (!data || typeof data !== "object") return null;
+    if (!Array.isArray(data.messages) || !data.messages.every(isValidMessage)) {
+      return null;
+    }
+    if (
+      !isNumber(data.promptTokens) ||
+      !isNumber(data.completionTokens) ||
+      !isNumber(data.totalTokens)
+    ) {
+      return null;
+    }
+    if (data.responseTime !== null && !isNumber(data.responseTime)) return null;
+    if (typeof data.usageIncomplete !== "boolean") return null;
+    return data as StoredSession;
+  } catch {
+    return null;
+  }
+}
+
 export function ChatApp() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -42,7 +89,70 @@ export function ChatApp() {
   const [totalTokens, setTotalTokens] = useState(0);
   const [responseTime, setResponseTime] = useState<number | null>(null);
   const [usageIncomplete, setUsageIncomplete] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+  const [storageError, setStorageError] = useState(false);
   const sendingRef = useRef(false);
+
+  // 1) CARGAR al montar (siempre antes de guardar)
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const session = parseSession(raw);
+        if (session) {
+          setMessages(session.messages);
+          setPromptTokens(session.promptTokens);
+          setCompletionTokens(session.completionTokens);
+          setTotalTokens(session.totalTokens);
+          setResponseTime(session.responseTime);
+          setUsageIncomplete(session.usageIncomplete);
+        }
+      }
+    } catch {
+      // Almacenamiento no disponible: se arranca vacío
+    }
+    setHydrated(true);
+  }, []);
+
+  // 2) GUARDAR cuando cambia algo, pero solo después de haber cargado
+  useEffect(() => {
+    if (!hydrated) return;
+
+    const isEmpty =
+      messages.length === 0 &&
+      promptTokens === 0 &&
+      completionTokens === 0 &&
+      totalTokens === 0 &&
+      responseTime === null &&
+      !usageIncomplete;
+
+    try {
+      if (isEmpty) {
+        localStorage.removeItem(STORAGE_KEY);
+      } else {
+        const session: StoredSession = {
+          messages,
+          promptTokens,
+          completionTokens,
+          totalTokens,
+          responseTime,
+          usageIncomplete,
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+      }
+      setStorageError(false);
+    } catch {
+      setStorageError(true);
+    }
+  }, [
+    hydrated,
+    messages,
+    promptTokens,
+    completionTokens,
+    totalTokens,
+    responseTime,
+    usageIncomplete,
+  ]);
 
   async function requestReply(history: ChatMessage[]) {
     if (sendingRef.current) return;
@@ -144,6 +254,23 @@ export function ChatApp() {
     requestReply(messages);
   }
 
+  function handleClear() {
+    if (sendingRef.current) return;
+    setMessages([]);
+    setInput("");
+    setError(null);
+    setPromptTokens(0);
+    setCompletionTokens(0);
+    setTotalTokens(0);
+    setResponseTime(null);
+    setUsageIncomplete(false);
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      setStorageError(true);
+    }
+  }
+
   return (
     <div className="flex h-dvh flex-col bg-background">
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
@@ -155,7 +282,16 @@ export function ChatApp() {
           usageIncomplete={usageIncomplete}
         />
         <main className="flex min-h-0 flex-1 flex-col lg:order-1">
-          <ChatHeader />
+          <ChatHeader onClear={handleClear} disabled={isLoading} />
+          {storageError && (
+            <p
+              role="status"
+              className="border-b border-border bg-muted/40 px-4 py-2 text-xs leading-relaxed text-muted-foreground sm:px-6"
+            >
+              No se pudo guardar la conversación en este navegador. Si recargas
+              la página, podrías perderla.
+            </p>
+          )}
           <MessageList
             messages={messages}
             isLoading={isLoading}

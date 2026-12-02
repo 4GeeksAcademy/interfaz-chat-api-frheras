@@ -32,11 +32,12 @@ Prototipo de interfaz de chat en React/Next.js (TypeScript) que se comunica con 
 - **Error:** mensaje claro y legible, sin detalles técnicos, con botón "Reintentar". Mensajes distintos según el caso: clave rechazada (401), demasiadas peticiones (429), fallo del servidor (5xx), sin conexión y error inesperado.
 
 ## 6. Qué sobrevive a una recarga
-- La conversación (se guarda en `localStorage`).
+- La conversación (se guarda en `localStorage`, clave `chat-session`, en un único objeto).
 - Los tokens acumulados (decidido: se guardan junto con la conversación).
 - Métricas de la última respuesta (decidido: se guardan junto con la conversación).
-- El mensaje de error no se guarda: no sobrevive a una recarga.
-- "Borrar conversación" vacía los mensajes, pone a cero los tokens y limpia `localStorage`.
+- El aviso de datos de consumo incompletos (decidido: se guarda junto con los tokens).
+- El mensaje de error y el texto que se está escribiendo no se guardan.
+- "Borrar conversación" vacía los mensajes, pone a cero los tokens y las métricas, reinicia el aviso de datos incompletos, limpia el error y el campo de texto, y elimina la clave de `localStorage`. Borra directamente, sin confirmación, y está deshabilitado mientras se espera una respuesta.
 
 ## 7. Decisiones tomadas en la Fase 3
 - Métrica adicional elegida: tiempo de respuesta (`usage.total_time`), de la última respuesta. Unidad: segundos (confirmado en la documentación de librerías de terceros para Groq; no hay frase explícita en la documentación oficial). Mide el procesamiento en Groq, no la latencia de red del navegador.
@@ -67,3 +68,9 @@ Prototipo de interfaz de chat en React/Next.js (TypeScript) que se comunica con 
 - Los tokens se suman en cada respuesta correcta; una petición fallida no suma nada.
 - El tiempo de respuesta muestra el valor de la última respuesta, no un acumulado.
 - El aviso de datos de consumo incompletos se activa con cualquier respuesta a la que le falte alguno de los cuatro campos (`prompt_tokens`, `completion_tokens`, `total_tokens`, `total_time`).
+
+## 11. Decisiones tomadas en la Fase 8
+- Se carga desde `localStorage` al montar y solo después se permite guardar, para no sobrescribir la conversación con una lista vacía.
+- Si los datos guardados están corruptos o tienen un formato inesperado, la app arranca vacía sin romperse.
+- Si falla el guardado (almacenamiento lleno o bloqueado), la app sigue funcionando y se muestra un aviso al usuario.
+- Limitación conocida: si se recarga mientras se espera una respuesta, el mensaje del usuario queda guardado sin respuesta y sin botón de reintentar. Un envío posterior dejaría dos mensajes seguidos del usuario en el historial (no se ha probado cómo responde la API).
