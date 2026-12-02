@@ -54,15 +54,15 @@ Prototipo de interfaz de chat en React/Next.js (TypeScript) que se comunica con 
 - El aviso de error desaparece al enviar otro mensaje o al pulsar "Reintentar".
 
 ## 9. Criterios de aceptación
-- [ ] La API de Groq se llama con `fetch` incluyendo `Authorization: Bearer` y `Content-Type: application/json` en cada petición.
-- [ ] El historial completo de la conversación se envía en cada llamada.
-- [ ] La promesa se gestiona con `async/await` y se muestra un estado de carga mientras se espera.
-- [ ] Los errores de la API se capturan y se muestran como mensajes comprensibles, sin fallos silenciosos ni errores técnicos en pantalla.
-- [ ] `useState` gestiona los mensajes, el estado de carga y las métricas.
-- [ ] `useEffect` carga y sincroniza el historial desde `localStorage`.
-- [ ] Los tokens del objeto `usage` se acumulan y muestran correctamente en toda la sesión.
-- [ ] La conversación persiste tras una recarga y puede borrarse manualmente.
-- [ ] Al menos una métrica adicional además del conteo de tokens es visible en la interfaz.
+- [x] La API de Groq se llama con `fetch` incluyendo `Authorization: Bearer` y `Content-Type: application/json` en cada petición.
+- [x] El historial completo de la conversación se envía en cada llamada.
+- [x] La promesa se gestiona con `async/await` y se muestra un estado de carga mientras se espera.
+- [x] Los errores de la API se capturan y se muestran como mensajes comprensibles, sin fallos silenciosos ni errores técnicos en pantalla. (Probados en vivo: clave incorrecta y sin conexión. Los casos 429 y 5xx están implementados pero no se han probado en vivo.)
+- [x] `useState` gestiona los mensajes, el estado de carga y las métricas.
+- [x] `useEffect` carga y sincroniza el historial desde `localStorage`.
+- [x] Los tokens del objeto `usage` se acumulan y muestran correctamente en toda la sesión.
+- [x] La conversación persiste tras una recarga y puede borrarse manualmente.
+- [x] Al menos una métrica adicional además del conteo de tokens es visible en la interfaz.
 
 ## 10. Decisiones tomadas en la Fase 7
 - Los tokens se suman en cada respuesta correcta; una petición fallida no suma nada.
@@ -74,3 +74,41 @@ Prototipo de interfaz de chat en React/Next.js (TypeScript) que se comunica con 
 - Si los datos guardados están corruptos o tienen un formato inesperado, la app arranca vacía sin romperse.
 - Si falla el guardado (almacenamiento lleno o bloqueado), la app sigue funcionando y se muestra un aviso al usuario.
 - Limitación conocida: si se recarga mientras se espera una respuesta, el mensaje del usuario queda guardado sin respuesta y sin botón de reintentar. Un envío posterior dejaría dos mensajes seguidos del usuario en el historial (no se ha probado cómo responde la API).
+
+## 12. Revisión con la rúbrica
+| Criterio | ¿Dónde se cumple? | ¿Cómo lo probé? |
+|---|---|---|
+| `fetch` con `Authorization: Bearer` y `Content-Type: application/json` | `components/chat/chat-app.tsx`, función `requestReply` (cabeceras explícitas, sin SDK) | Llamada de prueba en `scripts/test-groq.mjs` y envío desde la interfaz. Con la clave alterada devolvió 401 |
+| Historial completo en cada llamada | `chat-app.tsx`, `handleSend` y `requestReply` | Prueba con nombre y color favorito: el modelo respondió correctamente |
+| `async/await` y estado de carga | `requestReply`, `isLoading`, `thinking-indicator.tsx` | "Pensando…" visible, botón deshabilitado y doble envío bloqueado |
+| Errores comprensibles | `requestReply` (`try/catch`, `messageForStatus`), `error-message.tsx` | Clave incorrecta y sin internet, con reintento correcto. 429 y 5xx sin probar en vivo |
+| `useState` para mensajes, carga y métricas | `chat-app.tsx` | Comprobado en las pruebas de las Fases 5 a 7 |
+| `useEffect` carga y sincroniza desde `localStorage` | `chat-app.tsx` (efecto de carga y efecto de guardado) | Recargas repetidas, borrado y datos corruptos simulados desde la consola |
+| Tokens acumulados correctamente | `chat-app.tsx` (sumas con `prev + valor`), `usage-panel.tsx` | Tres preguntas con suma a mano frente al panel, y prueba de 5 mensajes: coincidió |
+| La conversación persiste y se puede borrar | `chat-app.tsx` (`handleClear`), `chat-header.tsx` | Recarga, recargas seguidas y borrado con comprobación de `localStorage` |
+| Al menos una métrica adicional | `usage-panel.tsx` (tiempo de respuesta, `usage.total_time`) | Cambia con cada respuesta y se conserva tras recargar |
+
+Comprobación adicional: `npm run build` se ejecutó sin errores y la app funciona.
+
+## 13. Prueba de los 5 mensajes
+Se borró la conversación y se enviaron 5 mensajes cortos. Estos son los datos del objeto `usage` de cada respuesta:
+
+| Turno | Tokens de prompt | Tokens de completado | Total del turno |
+|---|---|---|---|
+| 1 | 14 | 16 | 30 |
+| 2 | 44 | 4 | 48 |
+| 3 | 62 | 7 | 69 |
+| 4 | 84 | 108 | 192 |
+| 5 | 207 | 16 | 223 |
+
+Acumulado mostrado por el panel tras los 5 turnos: 411 tokens de prompt, 151 de completado, 562 en total y 0,09 s de tiempo de respuesta. Coincide con la suma a mano de las columnas.
+
+Conclusión observada: los tokens de prompt crecen en cada turno aunque los mensajes sean igual de cortos. Cada prompt equivale al total del turno anterior más el mensaje nuevo (que aporta unos 14-15 tokens), porque en cada petición se reenvía la conversación completa, incluidas las respuestas anteriores de la IA. El consumo de una conversación no es la suma de sus mensajes: se acelera.
+
+## 14. Mejoras futuras y limitaciones
+- Resumir los turnos antiguos o limitar el historial enviado, para frenar el crecimiento del consumo de tokens.
+- Mover la llamada a un Route Handler de Next.js para que la clave no viaje al navegador (el prefijo `NEXT_PUBLIC_` la hace visible). Mejora opcional propuesta en el material de la profesora; no está en el enunciado.
+- Renderizar Markdown en las respuestas de la IA.
+- Probar en vivo los errores 429 y 5xx, que están implementados pero no se han provocado.
+- Limitación conocida: si se recarga mientras se espera una respuesta, el mensaje del usuario queda guardado sin respuesta y sin botón de reintentar.
+- El tiempo de respuesta mide el procesamiento en Groq (`usage.total_time`), no la latencia de red del navegador.
