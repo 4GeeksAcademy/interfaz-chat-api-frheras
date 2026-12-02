@@ -43,7 +43,7 @@ Prototipo de interfaz de chat en React/Next.js (TypeScript) que se comunica con 
 - Métrica adicional elegida: tiempo de respuesta (`usage.total_time`), de la última respuesta. Unidad: segundos (confirmado en la documentación de librerías de terceros para Groq; no hay frase explícita en la documentación oficial). Mide el procesamiento en Groq, no la latencia de red del navegador.
 - Texto de la IA: se muestra `choices[0].message.content` sin modificar. En dos pruebas no apareció razonamiento separado ni campos extra en `message`.
 - Mensaje vacío: no se envía nada (decidido en la Fase 5).
-- Formato de las respuestas: texto plano en la Fase 5. Renderizar Markdown queda como mejora opcional al final.
+- Formato de las respuestas: las respuestas de la IA se renderizan como Markdown (Fase 10). Los mensajes del usuario se muestran como texto plano.
 - Envío de mensajes: con el botón "Enviar" o con Enter (Shift+Enter inserta un salto de línea). La hora de cada mensaje (HH:MM) se genera al crearlo.
 - Si una respuesta no trae `usage` (o le faltan campos), el mensaje se muestra igualmente, no se suma nada de los campos ausentes y el panel muestra un aviso de que los totales pueden ser inferiores al consumo real. Si falta `total_time`, el tiempo de respuesta se muestra como `—`.
 - Tiempo de respuesta con dos decimales; antes de la primera respuesta se muestra un guion (`—`) y los tokens a 0.
@@ -108,7 +108,15 @@ Conclusión observada: los tokens de prompt crecen en cada turno aunque los mens
 ## 14. Mejoras futuras y limitaciones
 - Resumir los turnos antiguos o limitar el historial enviado, para frenar el crecimiento del consumo de tokens.
 - Mover la llamada a un Route Handler de Next.js para que la clave no viaje al navegador (el prefijo `NEXT_PUBLIC_` la hace visible). Mejora opcional propuesta en el material de la profesora; no está en el enunciado.
-- Renderizar Markdown en las respuestas de la IA.
 - Probar en vivo los errores 429 y 5xx, que están implementados pero no se han provocado.
 - Limitación conocida: si se recarga mientras se espera una respuesta, el mensaje del usuario queda guardado sin respuesta y sin botón de reintentar.
 - El tiempo de respuesta mide el procesamiento en Groq (`usage.total_time`), no la latencia de red del navegador.
+
+## 15. Decisiones tomadas en la Fase 10 (Markdown)
+- Librería: `react-markdown` (única dependencia añadida). Sin `remark-gfm`: las tablas y el tachado no se renderizan.
+- Solo se renderizan como Markdown las respuestas de la IA; los mensajes del usuario siguen como texto plano.
+- Los estilos se aplican con la prop `components`, sin plugins de estilos.
+- No se permite HTML crudo en las respuestas (no se usa `rehype-raw`).
+- Los enlaces son clicables y se abren en pestaña nueva con `rel="noopener noreferrer"`.
+- Las fórmulas (`$...$`) se muestran en crudo.
+- El texto guardado en `localStorage` sigue siendo el Markdown original.
